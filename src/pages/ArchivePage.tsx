@@ -1,12 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { loadArchive } from 'data/archive';
-import { CATEGORY_LABEL, EMPTY_ARCHIVE, type Article, type Category } from 'data/news';
+import { EMPTY_ARCHIVE, categoryName, type Article } from 'data/news';
 import { useNavigation } from '../router';
-
-function categoryLabel(article: Article): string {
-  if (article.category === 'CUSTOM') return '직접 제보';
-  return CATEGORY_LABEL[article.category as Exclude<Category, 'CUSTOM'>];
-}
 
 export function ArchivePage() {
   const navigation = useNavigation();
@@ -51,7 +46,7 @@ export function ArchivePage() {
               >
                 <span className="archive-date">{item.date}</span>
                 <span className="archive-headline">{item.headline}</span>
-                <span className="archive-category">{categoryLabel(item)}</span>
+                <span className="archive-category">{categoryName(item.category)}</span>
               </button>
             </li>
           ))}

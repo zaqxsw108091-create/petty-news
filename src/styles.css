@@ -112,6 +112,13 @@ h1 {
   text-overflow: ellipsis;
 }
 
+.streak {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: bold;
+  color: var(--red);
+}
+
 .prompt {
   font-size: 16px;
   font-weight: bold;
@@ -498,6 +505,32 @@ h1 {
   color: #666;
   text-align: center;
   line-height: 20px;
+}
+
+/* ───── 주간 결산 ───── */
+.weekly {
+  padding-bottom: 20px;
+}
+
+.weekly .headline-block {
+  min-height: 0;
+}
+
+.weekly-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 20px;
+  font-size: 16px;
+}
+
+.weekly-count {
+  font-weight: bold;
+  color: var(--red);
+}
+
+.weekly .comment-row {
+  margin-top: 10px;
+  border-top: 1px solid var(--black);
 }
 
 /* ───── 직접 제보 ───── */

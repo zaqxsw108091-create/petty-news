@@ -3,7 +3,7 @@ import { isCategory, type Article } from './news';
 
 // SPEC 7.1
 const ARCHIVE_KEY = 'pettynews:archive';
-const MAX_ARCHIVE_SIZE = 100;
+export const MAX_ARCHIVE_SIZE = 100;
 
 function isArticle(value: unknown): value is Article {
   if (typeof value !== 'object' || value === null) return false;

@@ -30,6 +30,11 @@ export const CATEGORIES: Exclude<Category, 'CUSTOM'>[] = [
   'OUTING',
 ];
 
+/** 보관함·결산에 쓰는 카테고리 이름 */
+export function categoryName(category: Category): string {
+  return category === 'CUSTOM' ? '직접 제보' : CATEGORY_LABEL[category];
+}
+
 /** 저장소·서버에서 읽은 값이 이 앱이 아는 카테고리인지 확인한다 */
 export function isCategory(value: unknown): value is Category {
   return value === 'CUSTOM' || value === 'WEEKDAY' || (CATEGORIES as readonly unknown[]).includes(value);
@@ -512,6 +517,77 @@ export const WEEKDAY_HOME_LABEL: Record<Weekday, string> = {
 };
 
 /* ────────────────────────────────────────── */
+/* 명절·기념일 특보 — 해당 날짜에는 요일 버튼을 대신한다 (카테고리는 WEEKDAY 그대로) */
+
+interface HolidayEntry extends WeekdayEntry {
+  homeLabel: string;
+}
+
+const SEOLLAL: HolidayEntry = {
+  homeLabel: '설날을 맞이함',
+  headline: ['한 시민, 떡국 앞에서 나이를 계산', '설날 도착 확인… 두 번째 새해로 집계'],
+  line: '"새해를 두 번 맞이할 수 있는 것은 유리한 조건입니다."',
+};
+const CHUSEOK: HolidayEntry = {
+  homeLabel: '추석을 맞이함',
+  headline: ['한 시민, 달이 둥근 것을 확인', '추석 도착 확인… 달은 예정대로 떠'],
+  line: '"배가 부른 것으로 추정됩니다. 정상 범위입니다."',
+};
+
+/** 매년 같은 날짜(MM-DD) */
+const FIXED_HOLIDAYS: Record<string, HolidayEntry> = {
+  '01-01': {
+    homeLabel: '새해에 도착함',
+    headline: ['한 시민, 새해에 무사히 도착', '연도 변경 확인… 본인은 그대로'],
+    line: '"숫자가 하나 올라갔습니다. 서두르실 필요는 없습니다."',
+  },
+  '05-05': {
+    homeLabel: '어린이날을 보냄',
+    headline: ['한때 어린이였던 시민, 오늘도 확인돼', '어린이날 경과… 대상 여부는 자율 판단'],
+    line: '"한 번 어린이였던 분은 계속 해당됩니다."',
+  },
+  '10-09': {
+    homeLabel: '한글을 읽어냄',
+    headline: ['한 시민, 오늘도 한글을 읽어내', '한글날 확인… 이 기사도 한글로 작성돼'],
+    line: '"지금 읽고 계신 것이 그 증거입니다."',
+  },
+  '12-25': {
+    homeLabel: '성탄절을 보냄',
+    headline: ['한 시민, 성탄절을 무사히 통과', '성탄절 경과 확인… 선물 여부는 비공개'],
+    line: '"아무 일정이 없는 것도 일정으로 집계합니다."',
+  },
+  '12-31': {
+    homeLabel: '올해를 끝까지 버팀',
+    headline: ['한 시민, 올해를 끝까지 완주', '한 해 종료 임박… 특이사항 다수, 모두 통과'],
+    line: '"여기까지 오신 것을 공식 기록으로 남깁니다."',
+  },
+};
+
+/** 음력이라 해마다 날짜가 바뀌는 명절. 2032년부터는 추가해야 한다 */
+const LUNAR_HOLIDAYS: Record<string, HolidayEntry> = {
+  '2027-02-07': SEOLLAL,
+  '2027-09-15': CHUSEOK,
+  '2028-01-27': SEOLLAL,
+  '2028-10-03': CHUSEOK,
+  '2029-02-13': SEOLLAL,
+  '2029-09-22': CHUSEOK,
+  '2030-02-03': SEOLLAL,
+  '2030-09-12': CHUSEOK,
+  '2031-01-23': SEOLLAL,
+  '2031-10-01': CHUSEOK,
+};
+
+/** 오늘의 특별 보도 소재. 명절·기념일이면 그날의 것, 아니면 요일의 것 */
+export function specialOfToday(): HolidayEntry {
+  const date = today();
+  const weekday = currentWeekday();
+  return (
+    LUNAR_HOLIDAYS[date] ??
+    FIXED_HOLIDAYS[date.slice(5)] ?? { ...WEEKDAY_BANK[weekday], homeLabel: WEEKDAY_HOME_LABEL[weekday] }
+  );
+}
+
+/* ────────────────────────────────────────── */
 
 export interface Article {
   id: string;
@@ -544,19 +620,22 @@ function pick<T>(list: T[], avoid?: number): { value: T; index: number } {
   return { value: list[i]!, index: i };
 }
 
-/** 로컬 자정 기준 오늘 날짜. 오늘 발행 여부 판정 등에서 이 함수 하나만 사용해 기준을 통일한다 */
-export function today(): string {
-  const d = new Date();
+/** 로컬 시간 기준 YYYY-MM-DD */
+export function formatDate(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** 로컬 자정 기준 오늘 날짜. 오늘 발행 여부 판정 등에서 이 함수 하나만 사용해 기준을 통일한다 */
+export function today(): string {
+  return formatDate(new Date());
 }
 
 /** 로컬 자정 기준 어제 날짜. 후속 보도(6.4) 판정에서 today()와 같은 기준으로 사용한다 */
 export function yesterday(): string {
   const d = new Date();
   d.setDate(d.getDate() - 1);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  return formatDate(d);
 }
 
 /** 별도 플래그 없이, 보관함에서 특정 날짜의 발행 건수를 직접 센다 */
@@ -586,7 +665,7 @@ export function createArticle(
     subtitlePool = CUSTOM_SUBTITLES;
     expert = CUSTOM_EXPERT;
   } else if (category === 'WEEKDAY') {
-    const entry = WEEKDAY_BANK[currentWeekday()];
+    const entry = specialOfToday();
     headlinePool = entry.headline;
     subtitlePool = WEEKDAY_SUBTITLES;
     expert = {

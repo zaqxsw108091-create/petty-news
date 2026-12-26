@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { loadArchive } from 'data/archive';
 import { publishReport } from 'data/publish';
+import { latestWeek, publishStreak } from 'data/weekly';
 import { NationalTicker } from 'components/NationalTicker';
 import { TodaySummary } from 'components/TodaySummary';
 import {
@@ -11,10 +12,9 @@ import {
   CLOSING,
   DAILY_PUBLISH_LIMIT,
   PRIVACY_NOTE,
-  WEEKDAY_HOME_LABEL,
   countPublishedOn,
   createFollowup,
-  currentWeekday,
+  specialOfToday,
   today,
   yesterday,
   type Article,
@@ -105,6 +105,9 @@ export function HomePage({ lastPicks, setLastPicks }: HomePageProps) {
   if (latestArticle?.date === todayStr) latestLabel = '오늘의 속보';
   else if (latestArticle?.date === yesterday()) latestLabel = '어제의 속보';
 
+  const streak = publishStreak(archive);
+  const week = latestWeek(archive);
+
   const handleReport = async (category: ReportCategory) => {
     // ref로 동기 잠금을 걸어야 한다: state는 배치되어 연타 시 두 번째 탭도 통과할 수 있다
     if (isPublishingRef.current) return;
@@ -145,6 +148,12 @@ export function HomePage({ lastPicks, setLastPicks }: HomePageProps) {
         >
           {`${latestLabel} · "${latestArticle.headline}"`}
         </button>
+      )}
+
+      {streak.days >= 2 && (
+        <p className="streak">
+          {streak.days}일{streak.isCapped && ' 이상'} 연속 보도 중
+        </p>
       )}
 
       {isLimitReached ? (
@@ -188,7 +197,7 @@ export function HomePage({ lastPicks, setLastPicks }: HomePageProps) {
             onClick={() => handleReport('WEEKDAY')}
             disabled={isPublishing}
           >
-            {WEEKDAY_HOME_LABEL[currentWeekday()]}
+            {specialOfToday().homeLabel}
           </button>
           <button
             type="button"
@@ -204,6 +213,12 @@ export function HomePage({ lastPicks, setLastPicks }: HomePageProps) {
       <button type="button" className="text-link archive-link" onClick={() => navigation.navigate({ name: 'archive' })}>
         지난 속보 보관함
       </button>
+
+      {week && (
+        <button type="button" className="text-link archive-link" onClick={() => navigation.navigate({ name: 'weekly' })}>
+          {week.title}
+        </button>
+      )}
 
       <p className="privacy-note">{PRIVACY_NOTE}</p>
     </main>

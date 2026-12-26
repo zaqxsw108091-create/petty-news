@@ -1,4 +1,5 @@
-import { ANCHOR_NAME, ANCHOR_TITLE, CHANNEL_NAME, type Article } from 'data/news';
+import { ANCHOR_NAME, ANCHOR_TITLE, CHANNEL_NAME, categoryName, type Article } from 'data/news';
+import { WEEKLY_ANCHOR_LINE, type WeekSummary } from 'data/weekly';
 import { ANCHOR_IMAGE, EXPERT_IMAGE } from 'data/characterImages';
 
 const CARD_WIDTH = 720;
@@ -166,19 +167,62 @@ export async function renderShareCard(article: Article): Promise<string> {
   ]);
   const assets: Assets = { anchor, expert };
 
-  const probe = document.createElement('canvas');
-  probe.width = CARD_WIDTH;
-  probe.height = 10;
-  const probeCtx = probe.getContext('2d');
-  if (!probeCtx) throw new Error('canvas unsupported');
-  const height = draw(probeCtx, article, assets, 10);
+  return renderCanvas((ctx, height) => draw(ctx, article, assets, height));
+}
 
-  const canvas = document.createElement('canvas');
-  canvas.width = CARD_WIDTH;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('canvas unsupported');
-  draw(ctx, article, assets, height);
-
+/** 높이를 먼저 재고(1차) 그 크기의 캔버스에 다시 그려(2차) base64 PNG로 만든다 */
+function renderCanvas(paint: (ctx: CanvasRenderingContext2D, height: number) => number): string {
+  const create = (height: number) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = CARD_WIDTH;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('canvas unsupported');
+    return { canvas, ctx };
+  };
+  const height = paint(create(10).ctx, 10);
+  const { canvas, ctx } = create(height);
+  paint(ctx, height);
   return canvas.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
+}
+
+/** 주간 결산을 공유용 이미지(PNG)로 만든다 */
+export async function renderWeeklyCard(week: WeekSummary): Promise<string> {
+  const anchor = await loadImage(ANCHOR_IMAGE.uri);
+  return renderCanvas((ctx, height) => {
+    const text = (value: string, x: number, y: number, size: number, color: string, bold = false, align: CanvasTextAlign = 'left') => {
+      ctx.font = `${bold ? 'bold ' : ''}${size}px ${FONT_FAMILY}`;
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.fillText(value, x, y);
+    };
+    const right = CARD_WIDTH - PADDING;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, CARD_WIDTH, height);
+    ctx.fillStyle = RED;
+    ctx.fillRect(PADDING, 40, 84, 40);
+    text('결산', PADDING + 42, 67, 20, '#FFFFFF', true, 'center');
+    text(CHANNEL_NAME, PADDING + 100, 68, 22, BLACK, true);
+    text(week.period, right, 68, 18, '#666666', false, 'right');
+    text(week.headline, PADDING, 150, 36, BLACK, true);
+
+    let y = 190;
+    ctx.fillStyle = BLACK;
+    ctx.fillRect(PADDING, y, CONTENT_WIDTH, 2);
+    for (const { category, n } of week.counts) {
+      y += 50;
+      text(categoryName(category), PADDING, y, 26, BLACK);
+      text(`${n}번`, right, y, 26, RED, true, 'right');
+    }
+    y += 34;
+    ctx.fillStyle = BLACK;
+    ctx.fillRect(PADDING, y, CONTENT_WIDTH, 2);
+    if (anchor) ctx.drawImage(anchor, PADDING, y + 20, AVATAR_SIZE, AVATAR_SIZE);
+    text(`${ANCHOR_TITLE} ${ANCHOR_NAME}`, COMMENT_TEXT_X, y + 50, 22, BLACK, true);
+    text(WEEKLY_ANCHOR_LINE, COMMENT_TEXT_X, y + 84, 22, BLACK);
+    y += 160;
+    text('보도블록 · 하찮은 속보', CARD_WIDTH / 2, y, 18, '#999999', false, 'center');
+    text(`토스 앱에서 '하찮은 속보' 검색`, CARD_WIDTH / 2, y + 28, 14, '#999999', false, 'center');
+    return y + 62;
+  });
 }
