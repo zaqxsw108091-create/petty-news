@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { saveBase64Data, share } from '@apps-in-toss/web-framework';
 import { Marquee } from 'components/Marquee';
+import { SaveNotice } from 'components/SaveNotice';
 import { renderShareCard } from 'components/shareCard';
 import { ANCHOR_NAME, ANCHOR_TITLE, CHANNEL_NAME, type Article, type Category } from 'data/news';
 import { ANCHOR_IMAGE, EXPERT_IMAGE, type ImageSource } from 'data/characterImages';
 import { useReducedMotion } from 'hooks/useReducedMotion';
+import { useSaveAndShare } from 'hooks/useSaveAndShare';
 import { useNavigation } from '../router';
 
 /** 캐릭터 이미지 로딩 실패 시 대체로 쓰는 이모지 */
@@ -40,33 +41,17 @@ function formatTime(date: Date): string {
   return `${hours}:${minutes}`;
 }
 
-type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
-
 export function ArticlePage({ article }: { article: Article }) {
   const navigation = useNavigation();
   const reduceMotion = useReducedMotion();
   const publishedAt = formatTime(new Date(Number(article.id)));
   const [typedLength, setTypedLength] = useState(reduceMotion ? article.headline.length : 0);
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
 
-  const handleSaveAndShare = async () => {
-    if (saveStatus === 'saving') return;
-    setSaveStatus('saving');
-    try {
-      const base64 = await renderShareCard(article);
-      await saveBase64Data({ data: base64, fileName: `pettynews-${article.id}.png`, mimeType: 'image/png' });
-      setSaveStatus('saved');
-    } catch {
-      setSaveStatus('error');
-      return;
-    }
-    // 공유 시트는 곁들이는 기능이라, 사용자가 취소해도 이미지 저장 자체는 이미 끝났으므로 조용히 무시한다
-    try {
-      await share({ message: `${article.headline} — ${CHANNEL_NAME}` });
-    } catch {
-      // ignore
-    }
-  };
+  const { saveStatus, saveAndShare } = useSaveAndShare(
+    () => renderShareCard(article),
+    `pettynews-${article.id}.png`,
+    `${article.headline} — ${CHANNEL_NAME}`
+  );
 
   // 헤드라인 한 글자씩 타이핑
   useEffect(() => {
@@ -143,11 +128,10 @@ export function ArticlePage({ article }: { article: Article }) {
         <span className="ticker-arrow">◀</span>
       </div>
 
-      {saveStatus === 'saved' && <p className="save-notice">이미지를 저장했어요.</p>}
-      {saveStatus === 'error' && <p className="save-notice">저장에 실패했어요. 다시 시도해주세요.</p>}
+      <SaveNotice status={saveStatus} />
 
       <div className="action-row">
-        <button type="button" className="outline-button action-button" onClick={handleSaveAndShare} disabled={saveStatus === 'saving'}>
+        <button type="button" className="outline-button action-button" onClick={saveAndShare} disabled={saveStatus === 'saving'}>
           {saveStatus === 'saving' ? '저장 중…' : '저장하고 공유하기'}
         </button>
         <button type="button" className="outline-button action-button" onClick={() => navigation.navigate({ name: 'archive' })}>

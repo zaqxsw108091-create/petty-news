@@ -5,7 +5,8 @@ export type Screen =
   | { name: 'home' }
   | { name: 'article'; article: Article }
   | { name: 'archive' }
-  | { name: 'report' };
+  | { name: 'report' }
+  | { name: 'weekly' };
 
 interface Navigation {
   navigate: (screen: Screen) => void;
@@ -37,6 +38,7 @@ function readIdx(state: unknown): number {
 const LINKABLE_SCREENS: Record<string, Screen> = {
   '/archive': { name: 'archive' },
   '/report': { name: 'report' },
+  '/weekly': { name: 'weekly' },
 };
 
 /**
