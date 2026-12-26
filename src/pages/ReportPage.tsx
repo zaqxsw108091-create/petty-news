@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { loadArchive, publishToArchive } from 'data/archive';
-import { submitReport } from 'data/reports';
+import { loadArchive } from 'data/archive';
+import { publishReport } from 'data/publish';
 import {
   CHANNEL_NAME,
   CLOSING,
   DAILY_PUBLISH_LIMIT,
   countPublishedOn,
-  createArticle,
   today,
   type Article,
   type LastPicks,
@@ -42,17 +41,13 @@ export function ReportPage({ lastPicks }: { lastPicks: LastPicks }) {
     // ref로 동기 잠금을 걸어야 한다: state는 배치되어 연타 시 두 번째 탭도 통과할 수 있다
     if (isPublishingRef.current) return;
     if (trimmed.length === 0) return;
-    if (countPublishedOn(archive, today()) >= DAILY_PUBLISH_LIMIT) return;
 
     isPublishingRef.current = true;
     setIsPublishing(true);
-    // 서버에는 카테고리 코드 'CUSTOM'만 보낸다. 사용자가 입력한 텍스트는 절대 넘기지 않는다
-    void submitReport('CUSTOM');
     try {
-      const { article } = createArticle('CUSTOM', lastPicks, trimmed);
-      const nextArchive = await publishToArchive(archive, article);
+      const { archive: nextArchive, published } = await publishReport('CUSTOM', lastPicks, trimmed);
       setArchive(nextArchive);
-      navigation.navigate({ name: 'article', article });
+      if (published) navigation.navigate({ name: 'article', article: published.article });
     } finally {
       isPublishingRef.current = false;
       setIsPublishing(false);

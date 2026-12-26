@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { loadArchive, publishToArchive } from 'data/archive';
-import { submitReport } from 'data/reports';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { loadArchive } from 'data/archive';
+import { publishReport } from 'data/publish';
 import { NationalTicker } from 'components/NationalTicker';
 import { TodaySummary } from 'components/TodaySummary';
 import {
@@ -11,9 +11,10 @@ import {
   CLOSING,
   DAILY_PUBLISH_LIMIT,
   PRIVACY_NOTE,
+  WEEKDAY_HOME_LABEL,
   countPublishedOn,
-  createArticle,
   createFollowup,
+  currentWeekday,
   today,
   yesterday,
   type Article,
@@ -30,6 +31,9 @@ for (let i = 0; i < CATEGORIES.length; i += 2) {
   CATEGORY_ROWS.push(CATEGORIES.slice(i, i + 2));
 }
 
+/** 화면이 다시 보일 때 날짜를 재확인하기 위한 이벤트. 백그라운드에서는 자정 타이머가 늦거나 빠질 수 있다 */
+const RESUME_EVENTS = ['visibilitychange', 'pageshow', 'focus'] as const;
+
 /** 자정을 넘기면 오늘 날짜 문자열을 다시 계산해, 화면을 켜둔 채로 있어도 잠금이 자동으로 풀리게 한다 */
 function useTodayDate(): string {
   const [todayStr, setTodayStr] = useState(() => today());
@@ -41,6 +45,13 @@ function useTodayDate(): string {
     return () => clearTimeout(timer);
   }, [todayStr]);
 
+  useEffect(() => {
+    const recheck = () => setTodayStr(today());
+    // visibilitychange는 document에서 발생해 window까지 올라온다
+    RESUME_EVENTS.forEach((name) => window.addEventListener(name, recheck));
+    return () => RESUME_EVENTS.forEach((name) => window.removeEventListener(name, recheck));
+  }, []);
+
   return todayStr;
 }
 
@@ -51,7 +62,9 @@ interface HomePageProps {
 
 export function HomePage({ lastPicks, setLastPicks }: HomePageProps) {
   const navigation = useNavigation();
+  const { restoreScroll } = navigation;
   const [archive, setArchive] = useState<Article[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const isPublishingRef = useRef(false);
   const todayStr = useTodayDate();
@@ -59,12 +72,19 @@ export function HomePage({ lastPicks, setLastPicks }: HomePageProps) {
   useEffect(() => {
     let cancelled = false;
     loadArchive().then((items) => {
-      if (!cancelled) setArchive(items);
+      if (cancelled) return;
+      setArchive(items);
+      setIsLoaded(true);
     });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  // 내용이 채워져 화면 길이가 정해진 뒤에 떠나기 전 스크롤 위치로 되돌린다
+  useLayoutEffect(() => {
+    if (isLoaded) restoreScroll();
+  }, [isLoaded, restoreScroll]);
 
   // archive는 항상 최신이 앞에 오도록 저장되므로(publishToArchive), 오늘 날짜 중
   // 첫 매치가 곧 오늘 가장 최근에 발행한 기사다.
@@ -81,23 +101,21 @@ export function HomePage({ lastPicks, setLastPicks }: HomePageProps) {
   );
 
   const latestArticle = archive[0];
-  const latestLabel = latestArticle?.date === todayStr ? '오늘의 속보' : '어제의 속보';
+  let latestLabel = '지난 속보';
+  if (latestArticle?.date === todayStr) latestLabel = '오늘의 속보';
+  else if (latestArticle?.date === yesterday()) latestLabel = '어제의 속보';
 
   const handleReport = async (category: ReportCategory) => {
     // ref로 동기 잠금을 걸어야 한다: state는 배치되어 연타 시 두 번째 탭도 통과할 수 있다
     if (isPublishingRef.current) return;
-    if (countPublishedOn(archive, today()) >= DAILY_PUBLISH_LIMIT) return;
-
     isPublishingRef.current = true;
     setIsPublishing(true);
-    // 서버 전송은 로컬 속보 표시와 무관하게 조용히 실패해야 하므로 await하지 않는다
-    void submitReport(category);
     try {
-      const { article, picks } = createArticle(category, lastPicks);
-      const nextArchive = await publishToArchive(archive, article);
+      const { archive: nextArchive, published } = await publishReport(category, lastPicks);
       setArchive(nextArchive);
-      setLastPicks(picks);
-      navigation.navigate({ name: 'article', article });
+      if (!published) return;
+      setLastPicks(published.picks);
+      navigation.navigate({ name: 'article', article: published.article });
     } finally {
       isPublishingRef.current = false;
       setIsPublishing(false);
@@ -110,7 +128,7 @@ export function HomePage({ lastPicks, setLastPicks }: HomePageProps) {
       <p className="channel-slogan">{CHANNEL_SLOGAN}</p>
 
       <NationalTicker />
-      <TodaySummary />
+      <TodaySummary key={todayStr} />
 
       {followupText && (
         <section className="followup">
@@ -164,6 +182,14 @@ export function HomePage({ lastPicks, setLastPicks }: HomePageProps) {
               </div>
             ))}
           </div>
+          <button
+            type="button"
+            className="outline-button weekday-button"
+            onClick={() => handleReport('WEEKDAY')}
+            disabled={isPublishing}
+          >
+            {WEEKDAY_HOME_LABEL[currentWeekday()]}
+          </button>
           <button
             type="button"
             className="outline-button custom-button"

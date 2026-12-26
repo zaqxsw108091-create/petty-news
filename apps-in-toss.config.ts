@@ -4,6 +4,13 @@ import { defineConfig } from '@apps-in-toss/web-framework/config';
 export default defineConfig({
   appName: 'pettynews',
   webView: {},
+  // 화면마다 자체 '보도국으로'/'뒤로' 링크가 있어 토스 뒤로가기 버튼은 끈다 (동시 노출 시 검수 반려 대상)
+  navigationBar: {
+    withTitle: true,
+    withBackButton: false,
+    withHomeButton: false,
+    theme: 'light',
+  },
   permissions: [],
   webBundleDir: 'dist',
 });

@@ -16,6 +16,7 @@ const EXPERT_ICON: Record<Category, string> = {
   WASH: '🐱',
   OUTING: '🐚',
   CUSTOM: '🐭',
+  WEEKDAY: '🐭',
 };
 
 const ANCHOR_ICON = '🕊️';
@@ -90,11 +91,16 @@ export function ArticlePage({ article }: { article: Article }) {
       {/* 1. 화면 붉게 번쩍 */}
       <div className="flash-overlay" aria-hidden="true" />
 
+      <div className="top-home-link-row">
+        <button type="button" className="text-link home-link" onClick={navigation.goHome}>
+          보도국으로
+        </button>
+      </div>
+
       <header className="top-bar">
         <div className="top-bar-left">
           {/* 2. 속보 배지 오버슛 슬라이드인 */}
           <span className="badge">속보</span>
-          <span className="top-bar-channel">{CHANNEL_NAME}</span>
         </div>
         <span className="time">{publishedAt}</span>
       </header>

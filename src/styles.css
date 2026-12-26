@@ -84,7 +84,6 @@ h1 {
 
 .followup {
   border-top: 1px solid var(--black);
-  border-bottom: 1px solid var(--black);
   padding: 14px 0;
   margin-bottom: 24px;
 }
@@ -139,6 +138,13 @@ h1 {
 .report-button {
   flex: 1;
   padding: 24px 0;
+  font-size: 16px;
+}
+
+.weekday-button {
+  width: 100%;
+  margin-top: 12px;
+  padding: 20px 0;
   font-size: 16px;
 }
 
@@ -219,6 +225,10 @@ h1 {
 .today-summary-title {
   font-weight: bold;
   margin-bottom: 4px;
+}
+
+.today-summary-empty {
+  color: #999;
 }
 
 .today-summary-row {
@@ -426,7 +436,14 @@ h1 {
 /* ───── 보관함 ───── */
 .archive-header {
   padding: 20px 20px 12px;
-  border-bottom: 1px solid var(--black);
+}
+
+.top-home-link-row {
+  padding: 20px 20px 12px;
+}
+
+.home-link {
+  text-decoration: underline;
 }
 
 .archive-count {
@@ -536,7 +553,7 @@ h1 {
 }
 
 .publish-button {
-  margin-top: auto;
+  margin-top: 16px;
   width: 100%;
   background: var(--black);
   color: #fff;

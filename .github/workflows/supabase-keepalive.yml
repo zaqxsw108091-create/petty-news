@@ -3,10 +3,15 @@
 # anon 키는 공개 전제 키(RLS 보호)라 src/config/supabase.ts와 동일 값을 그대로 쓴다.
 name: supabase-keepalive
 
+# 공개 저장소의 예약 워크플로우는 저장소에 60일간 활동이 없으면 GitHub이 자동으로 끈다.
+# 마지막 단계에서 스스로를 다시 활성화해 그 타이머를 갱신한다.
 on:
   schedule:
     - cron: '17 3 */3 * *'
   workflow_dispatch:
+
+permissions:
+  actions: write
 
 jobs:
   ping:
@@ -17,7 +22,13 @@ jobs:
           set -euo pipefail
           URL="https://mjqcdstxibcjubsrbtow.supabase.co/rest/v1/reports?select=category&limit=1"
           KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qcWNkc3R4aWJjanVic3JidG93Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc1Njg0NTgsImV4cCI6MjEwMzE0NDQ1OH0.j7I3Vd0fNdTaIzp32eXdQmHctwN_ZsSviB5OOwykNu8"
-          code=$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 --max-time 20 \
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 --retry-all-errors --max-time 60 \
             -H "apikey: $KEY" -H "Authorization: Bearer $KEY" "$URL")
           echo "HTTP $code"
           [ "$code" = "200" ]
+
+      - name: Keep this schedule enabled
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/supabase-keepalive.yml/enable"
